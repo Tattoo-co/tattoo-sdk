@@ -1,0 +1,57 @@
+{
+  "name": "@tattoo-dev/mcp",
+  "version": "0.1.0",
+  "description": "Standalone Model Context Protocol (MCP) server for the Tattoo API (tattoo.dev). Read-only studio, artist, design, and search tools with Saved Catalog (catalog_id) support.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "tattoo-mcp": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && chmod +x dist/cli.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build --silent && vitest run",
+    "clean": "rm -rf dist",
+    "start": "node dist/cli.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@tattoo-dev/sdk": "0.1.0",
+    "zod": "^4.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tattoo-co/tattoo-sdk.git",
+    "directory": "packages/mcp"
+  },
+  "homepage": "https://tattoo.dev",
+  "keywords": [
+    "tattoo",
+    "tattoo-api",
+    "tattoo.dev",
+    "mcp",
+    "model-context-protocol",
+    "mcp-server"
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "name": "tattoo-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Official TypeScript SDK and standalone MCP server for the Tattoo API (tattoo.dev)",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "clean": "npm run clean --workspaces --if-present"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tattoo-co/tattoo-sdk.git"
+  },
+  "homepage": "https://tattoo.dev",
+  "bugs": {
+    "url": "https://github.com/Tattoo-co/tattoo-sdk/issues"
+  },
+  "keywords": [
+    "tattoo",
+    "tattoo-api",
+    "sdk",
+    "typescript",
+    "mcp",
+    "model-context-protocol"
+  ],
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}
