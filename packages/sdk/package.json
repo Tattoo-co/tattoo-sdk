@@ -1,0 +1,49 @@
+{
+  "name": "@tattoo-dev/sdk",
+  "version": "0.1.0",
+  "description": "Official TypeScript SDK for the Tattoo API (tattoo.dev): studios, artists, designs, search, Saved Catalogs (catalog_id), and placement disclosures.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "clean": "rm -rf dist"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tattoo-co/tattoo-sdk.git",
+    "directory": "packages/sdk"
+  },
+  "homepage": "https://tattoo.dev",
+  "keywords": [
+    "tattoo",
+    "tattoo-api",
+    "tattoo.dev",
+    "sdk",
+    "typescript",
+    "fetch"
+  ]
+}
