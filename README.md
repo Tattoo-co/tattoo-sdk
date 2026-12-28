@@ -188,6 +188,7 @@ npx -y @tattoo-dev/mcp --http --port 3333
 | `get_studio` | Fetch one studio by opaque id. | `id` |
 | `get_artist` | Fetch one artist by opaque id (approved credential). | `id` |
 | `search_tattoo_catalog` | Unified search across artists, studios, and designs (approved credential). | `query`, `type`, `city`, `state`, `country`, `styles`, `specialties`, `min_rating`, `verified_only`, `page`, `limit`, `catalog_id` / `catalog.catalog_id` |
+| `check_ad_copy_compliance` | Local tattoo ad-copy / draft compliance pre-check. No network calls, no writes. | `copy`, `headlines`, `bodies`, `ctas`, `check_draft_structure`, `destination_url`, `creatives` |
 
 All tools are read-only. Each result returns a short text summary plus the full JSON response (also as `structuredContent`). API errors are returned as tool errors with the HTTP status.
 
@@ -199,6 +200,61 @@ All tools are read-only. Each result returns a short text summary plus the full 
 | `TATTOO_ACCESS_TOKEN` | unset | Bearer access token, alternative to `TATTOO_API_KEY`. |
 | `TATTOO_API_BASE_URL` | `https://api.tattooapi.com` | API origin. |
 | `PORT` | `3333` | HTTP port in `--http` mode. |
+
+## Campaign drafts and ad-compliance pre-check
+
+`@tattoo-dev/sdk` includes a local, provider-agnostic campaign-draft builder and a tattoo ad-compliance pre-check. Both are pure functions: no network calls, no runtime dependencies, and no secrets.
+
+> **Drafts only. Launching ads happens server-side on Tattoo API; this package never holds ad-platform keys.**
+
+```ts
+import { buildCampaignDraft, checkAdCompliance, sanitizeCopy } from "@tattoo-dev/sdk";
+
+const { data: studio } = await tattoo.getStudio("studio_123"); // optional; any Studio object works
+
+const draft = buildCampaignDraft({
+  studio,
+  portfolio: [
+    { id: "d1", image_url: "https://cdn.example/1.jpg", consentLevel: "marketing_ok" },
+    { id: "d2", image_url: "https://cdn.example/2.jpg" },
+  ],
+  radiusMiles: 15,
+  budget: 25, // USD per day by default
+});
+
+draft.status;         // "draft"
+draft.geo;            // { type: "radius", latitude, longitude, radiusMiles, ... } or null without coordinates
+draft.creatives;      // portfolio picks; consented/approved items preferred, revoked items excluded, nothing invented
+draft.copy;           // { headlines, bodies, ctas } candidates (failing candidates are dropped into draft.droppedCopy)
+draft.destinationUrl; // from studio.website
+draft.compliance;     // { ok, issues: [{ code, severity, field, message, match }] }
+
+checkAdCompliance("Financing available with Klarna"); // { ok: false, issues: [...] }
+sanitizeCopy({ headlines: ["Guaranteed ink", "Ink House"] }).headlines; // ["Ink House"]
+```
+
+Radius defaults to 10 miles and is clamped to 1-50 miles. The draft never contains provider-specific IDs.
+
+### Compliance rules
+
+Rules live in the exported `COMPLIANCE_RULES` table. Matching is case-insensitive and word-bounded, so "plan your design" does not trip the financing rules and "health" does not trip "heal".
+
+| Code | Severity | Flags |
+| --- | --- | --- |
+| `financing.bnpl_provider` | error | Klarna, Afterpay, Affirm, Sezzle, Quadpay, "pay in 4" |
+| `financing.hook` | error | buy now pay later, BNPL, pay later, payment plans, installment plans, financing, "0% APR", no interest, interest free |
+| `guarantee.claim` | error | guaranteed, 100% satisfaction, money back, risk free, painless, pain free, won't regret |
+| `personal_attribute.question` | error | "Are you ...", "Do you have/struggle ..." |
+| `personal_attribute.your_attribute` | error | your body/skin/weight/ethnicity/religion/health, "people like you", "insecure about your ..." |
+| `before_after.comparison` | error | before and after, before/after, before & after |
+| `health_claim.medical` | error | cover scars, scar treatment, heal/healing, cure, medical, therapy, clinically proven |
+| `age.reference` | warning | minors, under 18, teens, kids, children, "N years old" (confirm an 18+ audience) |
+| `structure.missing_destination_url` | error | draft has no destination URL |
+| `structure.missing_creative` | error | draft has no creative |
+
+`ok` is `false` only when there is at least one `error`; warnings do not fail a check. The pre-check is a screen, not legal advice or an ad-platform review.
+
+The MCP server adds one local, read-only tool, `check_ad_copy_compliance`, which runs the same check in-process and makes no network calls. It cannot create, launch, or spend on ads.
 
 ## Local development
 

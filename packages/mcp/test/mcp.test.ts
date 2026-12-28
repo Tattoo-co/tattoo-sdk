@@ -99,7 +99,7 @@ async function connect(options: { apiKey?: string } = {}) {
 type ToolResult = { isError?: boolean; content: { type: string; text?: string }[]; structuredContent?: Record<string, unknown> };
 
 describe("tool registration", () => {
-  it("registers the five read-only tools with catalog support", async () => {
+  it("registers the read-only tools with catalog support", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([...MCP_TOOL_NAMES].sort());
@@ -201,6 +201,30 @@ describe("tool execution", () => {
     expect(result.isError).toBe(true);
     expect(seen).toHaveLength(0);
   });
+
+  it("check_ad_copy_compliance runs locally without calling the API", async () => {
+    const { client } = await connect();
+    const before = seen.length;
+    const bad = (await client.callTool({
+      name: "check_ad_copy_compliance",
+      arguments: { copy: "Financing available with Klarna. Guaranteed results." },
+    })) as ToolResult;
+    expect(bad.isError).toBeFalsy();
+    expect(bad.structuredContent!.ok).toBe(false);
+    const codes = (bad.structuredContent!.issues as { code: string }[]).map((i) => i.code);
+    expect(codes).toEqual(expect.arrayContaining(["financing.hook", "financing.bnpl_provider", "guarantee.claim"]));
+
+    const good = (await client.callTool({
+      name: "check_ad_copy_compliance",
+      arguments: { headlines: ["Plan your design with Ink House"], check_draft_structure: true, creatives: [] },
+    })) as ToolResult;
+    expect(good.structuredContent!.ok).toBe(false);
+    expect((good.structuredContent!.issues as { code: string }[]).map((i) => i.code).sort()).toEqual([
+      "structure.missing_creative",
+      "structure.missing_destination_url",
+    ]);
+    expect(seen.length).toBe(before);
+  });
 });
 
 describe("Streamable HTTP transport", () => {
@@ -230,7 +254,7 @@ describe("Streamable HTTP transport", () => {
     expect(init.json.result.serverInfo.name).toBe("tattoo-mcp");
 
     const list = await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
-    expect(list.json.result.tools).toHaveLength(5);
+    expect(list.json.result.tools).toHaveLength(MCP_TOOL_NAMES.length);
 
     const call = await rpc({
       jsonrpc: "2.0",
@@ -320,4 +344,5 @@ describe("CLI", () => {
     expect(await run(["--help"])).toContain("tattoo-mcp");
     expect((await run(["--version"])).trim()).toBe("0.1.0");
   });
+
 });

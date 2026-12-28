@@ -5,6 +5,7 @@ import {
   createTattooClient,
   disclosureLabel,
   isPromoted,
+  checkAdCompliance,
   DEFAULT_BASE_URL,
   type TattooClient,
 } from "@tattoo-dev/sdk";
@@ -18,6 +19,7 @@ export const MCP_TOOL_NAMES = [
   "get_studio",
   "get_artist",
   "search_tattoo_catalog",
+  "check_ad_copy_compliance",
 ] as const;
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
 
@@ -314,6 +316,52 @@ export function createTattooMcpServer(options: TattooMcpOptions = {}): McpServer
       } catch (error) {
         return fail("search_tattoo_catalog", error);
       }
+    },
+  );
+
+  server.registerTool(
+    "check_ad_copy_compliance",
+    {
+      title: "Check tattoo ad copy compliance",
+      description:
+        "Local, read-only pre-check of tattoo ad copy (or a campaign draft) for financing/buy-now-pay-later hooks, guarantees, personal-attribute language, before/after and health claims, age references, and missing destination URL or creative. Runs entirely in this process: no network calls, no writes, and it never launches or spends on ads.",
+      inputSchema: {
+        copy: z.string().max(5000).optional().describe("Ad copy text to check."),
+        headlines: z.array(z.string().max(1000)).max(20).optional(),
+        bodies: z.array(z.string().max(5000)).max(20).optional(),
+        ctas: z.array(z.string().max(200)).max(20).optional(),
+        check_draft_structure: z
+          .boolean()
+          .optional()
+          .describe("When true, also report a missing destination_url or empty creatives as errors."),
+        destination_url: z.string().max(2000).nullable().optional(),
+        creatives: z.array(z.string().max(2000)).max(20).optional().describe("Creative image URLs in the draft."),
+      },
+      annotations: { ...readOnly, openWorldHint: false },
+    },
+    async (args: Args) => {
+      const input: Record<string, unknown> = {
+        copy: str(args.copy),
+        headlines: Array.isArray(args.headlines) ? args.headlines : undefined,
+        bodies: Array.isArray(args.bodies) ? args.bodies : undefined,
+        ctas: Array.isArray(args.ctas) ? args.ctas : undefined,
+      };
+      if (args.check_draft_structure === true) {
+        input.status = "draft";
+        input.destinationUrl = typeof args.destination_url === "string" ? args.destination_url : null;
+        input.creatives = Array.isArray(args.creatives) ? args.creatives : [];
+      }
+      const result = checkAdCompliance(input);
+      const errors = result.issues.filter((i) => i.severity === "error").length;
+      const warnings = result.issues.length - errors;
+      const summary = `check_ad_copy_compliance: ${result.ok ? "ok" : "issues found"} (${errors} error${errors === 1 ? "" : "s"}, ${warnings} warning${warnings === 1 ? "" : "s"}). Pre-check only; not an ad-platform review.`;
+      return {
+        content: [
+          { type: "text" as const, text: summary },
+          { type: "text" as const, text: JSON.stringify(result, null, 2) },
+        ],
+        structuredContent: { ...result },
+      };
     },
   );
 
